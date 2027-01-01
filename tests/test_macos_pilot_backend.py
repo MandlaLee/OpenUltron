@@ -27,7 +27,7 @@ class MacBackendTest(unittest.TestCase):
         with patch.object(dc,"_session",return_value=(1,None,None,"Mail")), \
              patch.object(dc,"_snapshot",return_value=([item],False,True)), \
              patch.object(dc,"focus",return_value=True), \
-             patch.object(dc,"_window",return_value=(None,None)), \
+             patch.object(dc,"_window",return_value=(None,object())), \
              patch.object(dc,"_title",return_value="Mail"), \
              patch.object(dc,"_activate") as activate:
             result=dc.run("desktop_click",{"name":"Send"})
@@ -47,6 +47,14 @@ class MacBackendTest(unittest.TestCase):
     def test_halt_prevents_execution(self):
         with patch.object(dc,"HALT",return_value=True):
             self.assertIn("stopped", dc.execute("click",{}))
+    def test_window_rejects_application_root(self):
+        fake_ax = type("AX", (), {"AXUIElementCreateApplication": staticmethod(lambda p: "app"),
+                                  "AXUIElementSetMessagingTimeout": staticmethod(lambda *a: None)})
+        def attr(el, key, default=None):
+            return {"AXFocusedWindow":"not_window","AXMainWindow":"not_window",
+                    "AXWindows":["not_window"],"AXRole":"AXApplication"}.get(key,default)
+        with patch.object(dc,"AX",fake_ax), patch.object(dc,"_attr",side_effect=attr):
+            self.assertEqual(dc._window(123), ("app",None))
     def test_stop_no_direct_secret(self):
         with patch.object(dc,"_attr",side_effect=lambda e,n,d=None: "AXSecureTextField" if n=="AXSubrole" else d):
             self.assertTrue(dc._secret_element(None,"AXTextField"))

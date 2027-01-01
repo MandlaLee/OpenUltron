@@ -89,10 +89,17 @@ def _front():
 def _window(pid):
     app = AX.AXUIElementCreateApplication(pid)
     try:
-        AX.AXUIElementSetMessagingTimeout(app, 0.25)
+        AX.AXUIElementSetMessagingTimeout(app, 0.5)
     except Exception:
         pass
-    return app, _attr(app, "AXFocusedWindow") or _attr(app, "AXMainWindow")
+    candidates = [_attr(app, "AXFocusedWindow"), _attr(app, "AXMainWindow")]
+    candidates += list(_attr(app, "AXWindows", []) or [])
+    # Some apps return an AXApplication/menu in place of an inactive window.
+    # Never walk that tree (it can include the OS menu and recent items).
+    for win in candidates:
+        if win is not None and _attr(win, "AXRole") in ("AXWindow", "AXSheet"):
+            return app, win
+    return app, None
 
 def _title(pid, win):
     a = _app(pid)
@@ -166,7 +173,7 @@ def _snapshot(win):
     result, secure, complete = [], False, True
     todo = [(win, (), 0)]
     seen = 0
-    deadline = time.monotonic() + 3.0
+    deadline = time.monotonic() + 10.0
     while todo:
         if seen >= 450 or time.monotonic() > deadline:
             complete = False
@@ -176,6 +183,8 @@ def _snapshot(win):
         role = str(_attr(el, "AXRole", ""))
         if not role:
             complete = False
+            continue
+        if role in {"AXMenuBar", "AXApplication", "AXSystemWide"}:
             continue
         is_secure = _secret_element(el, role)
         if is_secure:
@@ -206,8 +215,11 @@ def _session(app):
     if not pid:
         return "I can't find a unique open application."
     a, w = _window(pid)
-    if not w:
-        return "I can't see an accessible window."
+    if w is None and app and focus(pid):
+        time.sleep(0.2)
+        a, w = _window(pid)
+    if w is None:
+        return "I can't see an accessible app window. Bring the app forward and try again."
     title = _title(pid, w)
     if _BLOCKED.search(title) or _SECRET.search(title):
         return "I can't automate this sensitive or system window."
@@ -323,7 +335,7 @@ def run(name, args, said=""):
         return "I can't focus the requested window."
     # Focus can change the window; re-read and reject stale targets.
     a, w = _window(pid)
-    if _title(pid, w) != title:
+    if w is None or _title(pid, w) != title:
         return "I can't verify the same window after focusing. Inspect again."
     items, secure, complete = _snapshot(w)
     if secure or not complete:
