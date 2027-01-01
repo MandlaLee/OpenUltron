@@ -732,10 +732,13 @@ def _env_disabled(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
 
 
-def desktop_control_enabled() -> bool:  # Windows only (UI Automation)
-    return sys.platform == "win32" and not _env_disabled(
-        "ULTRON_DISABLE_DESKTOP_CONTROL"
-    )
+def desktop_control_enabled() -> bool:
+    if _env_disabled("ULTRON_DISABLE_DESKTOP_CONTROL"):
+        return False
+    if sys.platform == "darwin":
+        # Native macOS control is opt-in and fails closed without Accessibility.
+        return _env_disabled("ULTRON_ENABLE_MAC_PILOT")
+    return sys.platform == "win32"
 
 
 def _bugbounty_enabled() -> bool:
@@ -745,7 +748,7 @@ def _bugbounty_enabled() -> bool:
 def _guard_prompt() -> str:
     return (
         _GUARD_INTRO
-        + (_GUARD_DESKTOP if desktop_control_enabled() else "")
+        + (("On macOS use desktop_elements for verified Accessibility controls only; no screenshots or blind clicks. Respect the user confirmation and permission checks. " if sys.platform == "darwin" else _GUARD_DESKTOP) if desktop_control_enabled() else "")
         + _GUARD_CORE_TOOLS
         + (_GUARD_BUGBOUNTY if _bugbounty_enabled() else "")
         + _GUARD_OUTRO
@@ -1735,7 +1738,7 @@ def _forget_voice() -> str:
 
 def _pilot(on: bool) -> str:
     if on and not desktop_control_enabled():
-        return "Pilot mode needs desktop control, which is off or not on Windows here."
+        return "Pilot mode needs desktop control. On macOS enable ULTRON_ENABLE_MAC_PILOT=1 and grant Accessibility permission."
     from ultron.server import pilot_mode
 
     return pilot_mode.set_on(on)

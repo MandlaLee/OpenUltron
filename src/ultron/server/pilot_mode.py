@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import queue
+import sys
 import re
 import threading
 import time
@@ -86,6 +87,13 @@ done "2 plus 3 is 5."
 Never close, delete or change anything the request didn't ask for.
 Never type passwords, PINs or card numbers. If you can't do it, say why, then done."""
 
+if sys.platform == "darwin":
+    PROMPT = PROMPT.replace("Windows PC", "Mac").replace("ctrl+t, alt+tab", "cmd+t, esc") + (
+        "\nOn macOS use named AX controls only; no point-by-sight, double/right clicks or blind input. "
+        "If a control cannot be inspected, stop and explain. Many actions need the user's confirmation. "
+        "Do not try to circumvent the Accessibility permission or action confirmation."
+    )
+
 _CMD = re.compile(
     r"^(?P<cmd>open|click|point|type|press|scroll|wait|say|done)\b\s*(?P<rest>.*)$",
     re.I | re.S,
@@ -146,6 +154,20 @@ class _Stop:
         threading.Thread(target=self._watch, daemon=True, name="pilot-esc").start()
 
     def _watch(self) -> None:
+        if sys.platform == "darwin":
+            from ultron.server import desktop_control
+            last = 0.0
+            was_down = desktop_control.escape_down()
+            while not self._done.is_set():
+                now = time.monotonic()
+                held = desktop_control.escape_down()
+                if held and not was_down and time.time() > self.quiet_until:
+                    if last and now - last < 1.0:
+                        self.why = "You pressed Esc twice, so I stopped."
+                    last = now
+                was_down = held
+                self._done.wait(0.025)
+            return
         user32 = ctypes.windll.user32
         presses: list[float] = []
         was_down = False
@@ -181,6 +203,9 @@ class _Stop:
 
 
 def _cursor_pos() -> tuple[int, int]:
+    if sys.platform == "darwin":
+        from ultron.server import desktop_control
+        return desktop_control.cursor_pos()
     pt = (ctypes.c_long * 2)()
     ctypes.windll.user32.GetCursorPos(pt)
     return pt[0], pt[1]
