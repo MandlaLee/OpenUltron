@@ -47,3 +47,8 @@ ULTRON_DISABLE_DESKTOP_CONTROL=1 overrides that opt-in.
 - Live automation needs a real graphical macOS login and explicit Accessibility authorization.
 
 See LICENSE and NOTICE for upstream Apache-2.0 attribution.
+
+## Launch from Finder
+Double-click Start Ultron Intel.command from the repository, or run it in Terminal. The menu supports inspection, named controls and the optional AI planner.
+
+Native smoke test on an actual Intel MacBook Air running macOS 12.7.6: Accessibility inspection succeeded, and the backend activated Calculator controls to compute 12 + 30. The real AX display returned 42. Seven portable safety tests also passed on that machine. The full voice/HUD and model-guided workflow have not been verified.

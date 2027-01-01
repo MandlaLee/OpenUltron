@@ -305,9 +305,18 @@ def run(name, args, said=""):
         if not complete:
             return "I can't safely inspect this entire window. Try a simpler window."
         _SHOWN[pid] = (title, tuple(e.signature for e in items))
-        return {"page": {"window": title, "elements": [
+        page = {"window": title, "elements": [
             f"#{i} {_NAMES.get(e.role, e.role.removeprefix('AX'))} {e.name}"
-            for i, e in enumerate(items, 1)]}}
+            for i, e in enumerate(items, 1)]}
+        # Calculator exposes the result as AXValue on a named static display.
+        # Read only numeric results, not editable fields or arbitrary values.
+        if title == "Calculator":
+            display = next((e for e in items if e.role == "AXStaticText" and e.name.casefold() == "main display"), None)
+            if display:
+                value = str(_attr(display.ref, "AXValue", "") or "")
+                if re.fullmatch(r"[\d\s.,+\-−eE%]+", value):
+                    page["text"] = ["Display is " + value]
+        return {"page": page}
     if not complete:
         return "I can't rule out a sensitive field in this window."
     if HALT() or not focus(pid):

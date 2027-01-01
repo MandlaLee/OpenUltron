@@ -1,4 +1,6 @@
-# Python 3.11 on Monterey; no neural model or ML framework required.
+# Tested on Monterey 12.7.6 x86_64, CPython 3.11.9.
+pyobjc-core==13.1
 pyobjc-framework-Cocoa==10.3.2
 pyobjc-framework-Quartz==10.3.2
+pyobjc-framework-CoreText==10.3.2
 pyobjc-framework-ApplicationServices==10.3.2
